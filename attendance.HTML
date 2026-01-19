@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Attendance Form</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        h1 {
+            text-align: center;
+        }
+        form {
+            max-width: 500px;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+        }
+        input[type="text"], input[type="time"], input[type="date"] {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            width: 100%;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #attendance-list {
+            max-width: 800px;
+            margin: 30px auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            border: 1px solid #999;
+            padding: 8px;
+            text-align: center;
+        }
+        #analysis {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            border: 2px solid #333;
+            border-radius: 10px;
+            background-color: #f9f9f9;
+        }
+        h2 {
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Attendance Form</h1>
+
+<form id="attendanceForm">
+    <label for="name">Name:</label>
+    <input type="text" id="name" required />
+
+    <label for="post">Post:</label>
+    <input type="text" id="post" required />
+
+    <label for="time">Time of Arrival:</label>
+    <input type="time" id="time" required />
+
+    <label for="date">Date:</label>
+    <input type="date" id="date" required />
+
+    <button type="submit">Add Attendance</button>
+</form>
+
+<div id="attendance-list">
+    <h2>Attendance Records</h2>
+    <table id="recordsTable">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Post</th>
+                <th>Time</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Attendance records will appear here -->
+        </tbody>
+    </table>
+</div>
+
+<div id="analysis">
+    <h2>Monthly Performance & Punctuality Analysis</h2>
+    <p>This section will display the analysis at the end of each month.</p>
+    <button onclick="analyzeMonth()">Analyze Current Month</button>
+    <div id="analysisResults"></div>
+</div>
+
+<script>
+    const attendanceData = [];
+
+    document.getElementById('attendanceForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const name = document.getElementById('name').value.trim();
+        const post = document.getElementById('post').value.trim();
+        const time = document.getElementById('time').value;
+        const date = document.getElementById('date').value;
+
+        if (name && post && time && date) {
+            const record = { name, post, time, date };
+            attendanceData.push(record);
+            addRecordToTable(record);
+            this.reset();
+        }
+    });
+
+    function addRecordToTable(record) {
+        const tbody = document.querySelector('#recordsTable tbody');
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>${record.name}</td>
+            <td>${record.post}</td>
+            <td>${record.time}</td>
+            <td>${record.date}</td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    function analyzeMonth() {
+        if (attendanceData.length === 0) {
+            alert('No attendance data to analyze.');
+            return;
+        }
+
+        const currentMonth = new Date().getMonth(); // 0-11
+        const currentYear = new Date().getFullYear();
+
+        // Filter data for the current month
+        const monthData = attendanceData.filter(record => {
+            const recordDate = new Date(record.date);
+            return recordDate.getMonth() === currentMonth && recordDate.getFullYear() === currentYear;
+        });
+
+        if (monthData.length === 0) {
+            alert('No data for this month.');
+            return;
+        }
+
+        // Analyze punctuality: assuming punctual if time <= 09:00
+        const punctualRecords = monthData.filter(r => {
+            const timeParts = r.time.split(':');
+            const hour = parseInt(timeParts[0], 10);
+            const minute = parseInt(timeParts[1], 10);
+            return hour < 9 || (hour === 9 && minute === 0);
+        });
+
+        // Count punctuality per person
+        const performanceMap = {};
+        monthData.forEach(record => {
+            if (!performanceMap[record.name]) {
+                performanceMap[record.name] = { total: 0, punctual: 0 };
+            }
+            performanceMap[record.name].total += 1;
+            if (punctualRecords.some(r => r.name === record.name && r.date === record.date)) {
+                performanceMap[record.name].punctual += 1;
+            }
+        });
+
+        // Find best punctuality
+        const bestPunctuality = Object.entries(performanceMap).map(([name, data]) => {
+            const punctualityPercent = (data.punctual / data.total) * 100;
+            return { name, punctualityPercent };
+        }).sort((a, b) => b.punctualityPercent - a.punctualityPercent);
+
+        // Find top performers (most attendance)
+        const attendanceCount = Object.entries(performanceMap).map(([name, data]) => {
+            return { name, total: data.total };
+        }).sort((a, b) => b.total - a.total);
+
+        // Display analysis
+        const resultsDiv = document.getElementById('analysisResults');
+        resultsDiv.innerHTML = `
+            <h3>Top Performers:</h3>
+            <ul>
+                ${attendanceCount.slice(0, 3).map(p => `<li>${p.name} - ${p.total} days</li>`).join('')}
+            </ul>
+            <h3>Most Punctual:</h3>
+            <ul>
+                ${bestPunctuality.slice(0, 3).map(p => `<li>${p.name} - ${p.punctualityPercent.toFixed(2)}%</li>`).join('')}
+            </ul>
+        `;
+    }
+</script>
+
+</body>
+</html>
+```
